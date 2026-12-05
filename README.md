@@ -42,15 +42,28 @@ Sem o instalador: clique com o botão direito em `src/Instalar.ps1` → **Execut
 
 Se instalou pelo script, rode `%LOCALAPPDATA%\StretchToggle\Desinstalar.ps1`.
 
-## Gerar o instalador
+## Atualizações
 
-Precisa do [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
+O app procura versão nova nas [Releases do GitHub](https://github.com/jeandata/Resolut/releases) uma vez por dia (30 segundos depois de iniciar, se a última busca tiver mais de 24 horas). Quando encontra, avisa na tela e mostra **⬆ Atualizar para a versão X** no topo do menu do clique direito. Um clique baixa o instalador, confere o SHA-256 informado pelo GitHub e instala em silêncio; o app reinicia sozinho na versão nova.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\installer\build.ps1 -Version 1.0.0
-```
+Para buscar na hora: clique direito → **Buscar atualizações**.
 
-O `.exe` sai em `dist\`. O ícone (`installer\StretchToggle.ico`) é gerado por `installer\make-icon.ps1`.
+## Publicar uma versão nova
+
+1. Aumente `$AppVersion` no topo de `src/StretchToggle.ps1` (ex.: `1.1.0` → `1.2.0`).
+2. Gere o instalador (precisa do [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\installer\build.ps1
+   ```
+
+3. Crie a Release com a tag igual à versão e anexe o `.exe` de `dist\`:
+
+   ```powershell
+   gh release create v1.2.0 dist\StretchToggle-Setup-1.2.0.exe --title "StretchToggle 1.2.0" --notes "O que mudou"
+   ```
+
+O `.exe` precisa se chamar `StretchToggle-Setup-<versão>.exe`, que é o nome que o `build.ps1` gera. O ícone (`installer\StretchToggle.ico`) é gerado por `installer\make-icon.ps1`.
 
 ## Log
 

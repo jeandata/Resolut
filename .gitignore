@@ -5,3 +5,4 @@ settings.json
 !.vscode/extensions.json
 Thumbs.db
 dist/
+last-update-check.txt

@@ -7,6 +7,8 @@
 # Precisa rodar como administrador (desativar dispositivos exige isso).
 
 $ErrorActionPreference = 'Stop'
+$AppVersion   = '1.1.0'               # versão do app; o installer\build.ps1 lê daqui
+$UpdateRepo   = 'jeandata/Resolut'    # Releases do GitHub onde saem as atualizações
 $AppDir       = Split-Path -Parent $MyInvocation.MyCommand.Path
 $StateFile    = Join-Path $AppDir 'disabled-monitors.txt'
 $SettingsFile = Join-Path $AppDir 'settings.json'
@@ -232,15 +234,16 @@ function Invoke-Guarded([scriptblock]$action) {
 function Enter-Custom($r) {
     Invoke-Guarded {
         try {
+            Show-Osd 'Trocando para a resolução estendida...' (Format-Res $r) 0 $true
             Disable-Monitors
             Start-Sleep -Milliseconds 1500
             Set-Resolution $r
             $Settings.Principal = $r
             Save-Settings
-            Show-Tip "Resolução personalizada: $(Format-Res $r)."
+            Show-Osd 'Resolução estendida aplicada' (Format-Res $r) 2500 $true
         } catch {
             Write-Log "ERRO ao aplicar $(Format-Res $r): $($_.Exception.Message)"
-            Show-Tip "Não deu para aplicar $($r.W)x$($r.H): $($_.Exception.Message)" 'Error'
+            Show-Osd "Não deu para aplicar $($r.W)x$($r.H)" $_.Exception.Message 6000 $true $true
         }
     }
 }
@@ -248,16 +251,17 @@ function Enter-Custom($r) {
 function Exit-Custom {
     Invoke-Guarded {
         try {
+            Show-Osd 'Voltando para a resolução oficial...' $(if ($Settings.Native) { Format-Res $Settings.Native } else { 'padrão do PC' }) 0 $false
             Enable-Monitors
             Start-Sleep -Milliseconds 1500
             if (-not $Settings.Native) { Update-Detection }
             if (-not $Settings.Native) { throw 'resolução padrão desconhecida' }
             Set-Resolution $Settings.Native
             Update-Detection
-            Show-Tip "Resolução padrão: $(Format-Res $Settings.Native)."
+            Show-Osd 'Resolução oficial aplicada' (Format-Res $Settings.Native) 2500 $false
         } catch {
             Write-Log "ERRO ao voltar ao padrão: $($_.Exception.Message)"
-            Show-Tip "Não deu para voltar ao padrão: $($_.Exception.Message)" 'Error'
+            Show-Osd 'Não deu para voltar à resolução oficial' $_.Exception.Message 6000 $false $true
         }
     }
 }
@@ -266,15 +270,18 @@ function Switch-Mode {
     if (Test-IsCustom) { Exit-Custom; return }
     $p = Get-Principal
     if ($p) { Enter-Custom $p }
-    else { Show-Tip 'Nenhuma resolução personalizada encontrada. Crie uma no painel da sua placa de vídeo e clique em "Atualizar lista".' 'Warning' }
+    else { Show-Osd 'Nenhuma resolução estendida encontrada' 'Crie uma no painel da placa de vídeo' 5000 $false $true }
 }
 
 # ---------------- Bandeja ----------------
-function New-TrayIcon([bool]$custom) {
+function New-TrayIcon([bool]$custom, [bool]$onDark = $false) {
     # Monitor em linhas (estilo dos ícones da bandeja). Linhas brancas na barra
     # escura, quase pretas na clara. Na personalizada, setas vermelhas de "esticar".
+    # $onDark força linhas brancas (usado no aviso na tela, que tem fundo escuro).
     $light = $false
-    try { $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).SystemUsesLightTheme -eq 1 } catch {}
+    if (-not $onDark) {
+        try { $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).SystemUsesLightTheme -eq 1 } catch {}
+    }
     $lineColor = if ($light) { [System.Drawing.Color]::FromArgb(32, 32, 32) } else { [System.Drawing.Color]::White }
 
     $bmp = New-Object System.Drawing.Bitmap 32, 32
@@ -300,15 +307,83 @@ $tray = New-Object System.Windows.Forms.NotifyIcon
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $tray.ContextMenuStrip = $menu
 
-function Show-Tip([string]$text, [string]$kind = 'Info') {
-    $tray.ShowBalloonTip(3000, 'StretchToggle', $text, $kind)
+# ---------------- Aviso na tela (OSD) ----------------
+# Janela pequena acima da barra de tarefas, como o aviso de volume do Windows.
+# Não rouba o foco (não atrapalha jogo nem o que estiver digitando).
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -WarningAction SilentlyContinue -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+public class OsdForm : Form {
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams {
+        get {
+            CreateParams cp = base.CreateParams;
+            cp.ExStyle |= 0x08000000 | 0x00000080 | 0x00000008;   // NOACTIVATE | TOOLWINDOW | TOPMOST
+            return cp;
+        }
+    }
+    protected override void OnHandleCreated(EventArgs e) {
+        base.OnHandleCreated(e);
+        int round = 2;   // cantos arredondados no Windows 11
+        try { DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }
+    }
+}
+'@
+
+$osd = New-Object OsdForm
+$osd.FormBorderStyle = 'None'
+$osd.ShowInTaskbar = $false
+$osd.TopMost = $true
+$osd.StartPosition = 'Manual'
+$osd.BackColor = [System.Drawing.Color]::FromArgb(32, 32, 36)
+$osd.Size = New-Object System.Drawing.Size 380, 84
+$osd.Opacity = 0.96
+
+$osdIcon = New-Object System.Windows.Forms.PictureBox
+$osdIcon.SetBounds(18, 22, 40, 40)
+$osdIcon.SizeMode = 'Zoom'
+$osd.Controls.Add($osdIcon)
+
+$osdTitle = New-Object System.Windows.Forms.Label
+$osdTitle.SetBounds(70, 16, 300, 20)
+$osdTitle.ForeColor = [System.Drawing.Color]::FromArgb(170, 170, 180)
+$osdTitle.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
+$osd.Controls.Add($osdTitle)
+
+$osdText = New-Object System.Windows.Forms.Label
+$osdText.SetBounds(70, 38, 300, 30)
+$osdText.ForeColor = [System.Drawing.Color]::White
+$osdText.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 14)
+$osd.Controls.Add($osdText)
+
+$osdTimer = New-Object System.Windows.Forms.Timer
+$osdTimer.add_Tick({ $osdTimer.Stop(); $osd.Hide() })
+
+function Show-Osd([string]$title, [string]$text, [int]$hideAfterMs = 0, [bool]$custom = $true, [bool]$isError = $false) {
+    $osdTimer.Stop()
+    $osdTitle.Text = $title
+    $osdText.Text = $text
+    $osdTitle.ForeColor = if ($isError) { [System.Drawing.Color]::FromArgb(255, 110, 120) } else { [System.Drawing.Color]::FromArgb(170, 170, 180) }
+    $osdIcon.Image = (New-TrayIcon $custom $true).ToBitmap()
+    # Reposiciona sempre: a área da tela muda quando a resolução muda.
+    $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $osd.Location = New-Object System.Drawing.Point ([int]($wa.Left + ($wa.Width - $osd.Width) / 2)), ($wa.Bottom - $osd.Height - 24)
+    if (-not $osd.Visible) { $osd.Show() }
+    $osd.Refresh()
+    [System.Windows.Forms.Application]::DoEvents()
+    if ($hideAfterMs -gt 0) { $osdTimer.Interval = $hideAfterMs; $osdTimer.Start() }
 }
 
 function Update-Tray {
     $custom = Test-IsCustom
     $cur = [Display]::Current()
     $tray.Icon = New-TrayIcon $custom
-    $text = "StretchToggle: $($cur[0])x$($cur[1]) @ $($cur[2]) Hz" + $(if ($custom) { ' (personalizada)' } else { ' (padrão)' })
+    $text = "StretchToggle: $($cur[0])x$($cur[1]) @ $($cur[2]) Hz" + $(if ($custom) { ' (estendida)' } else { ' (oficial)' })
     $tray.Text = $text.Substring(0, [Math]::Min(63, $text.Length))   # limite do Windows
 }
 
@@ -322,31 +397,140 @@ function Add-MenuItem([string]$text, [scriptblock]$onClick, $tag = $null, [bool]
     [void]$menu.Items.Add($item)
 }
 
+function Add-MenuHeader([string]$text) {
+    # Título de seção: texto em negrito e cinza, não clicável.
+    $h = New-Object System.Windows.Forms.ToolStripLabel $text
+    $h.Font = New-Object System.Drawing.Font($menu.Font, [System.Drawing.FontStyle]::Bold)
+    $h.ForeColor = [System.Drawing.SystemColors]::GrayText
+    $h.Padding = New-Object System.Windows.Forms.Padding 0, 4, 0, 0
+    [void]$menu.Items.Add($h)
+}
+
 function Build-Menu {
     $menu.Items.Clear()
     $custom = Test-IsCustom
     $cur = [Display]::Current()
     $principal = Get-Principal
 
-    Add-MenuItem "Atual: $($cur[0])x$($cur[1]) @ $($cur[2]) Hz" $null $null $false
+    if ($script:Update) {
+        Add-MenuItem "⬆  Atualizar para a versão $($script:Update.Version)" { Install-Update } $null $true $true
+        [void]$menu.Items.Add('-')
+    }
+
+    # ✓ marca a resolução em uso; "(principal)" é a que o clique esquerdo aplica.
+    Add-MenuHeader 'Resolução oficial'
+    if ($Settings.Native) {
+        Add-MenuItem (Format-Res $Settings.Native) { if (Test-IsCustom) { Exit-Custom } } $null $true $false (-not $custom)
+    } else {
+        Add-MenuItem 'não detectada' $null $null $false
+    }
     [void]$menu.Items.Add('-')
-    Add-MenuItem 'Resoluções personalizadas (escolha a principal):' $null $null $false
+    Add-MenuHeader 'Resolução estendida'
     if (@($Settings.Customs).Count -eq 0) {
-        Add-MenuItem '   nenhuma encontrada' $null $null $false
+        Add-MenuItem 'nenhuma encontrada' $null $null $false
     } else {
         foreach ($r in $Settings.Customs) {
             $isPrincipal = $principal -and $r.W -eq $principal.W -and $r.H -eq $principal.H
             $isCurrent = $cur[0] -eq $r.W -and $cur[1] -eq $r.H
-            Add-MenuItem "   $(Format-Res $r)" { param($s, $e) Enter-Custom $s.Tag } $r $true $isCurrent $isPrincipal
+            $label = (Format-Res $r) + $(if ($isPrincipal) { '   (principal)' } else { '' })
+            $onClick = {
+                param($s, $e)
+                $c = [Display]::Current()
+                if ($c[0] -eq $s.Tag.W -and $c[1] -eq $s.Tag.H) { $Settings.Principal = $s.Tag; Save-Settings }
+                else { Enter-Custom $s.Tag }
+            }
+            Add-MenuItem $label $onClick $r $true $isPrincipal $isCurrent
         }
     }
     [void]$menu.Items.Add('-')
-    Add-MenuItem "Voltar ao padrão do PC ($(Format-Res $Settings.Native))" { Exit-Custom } $null ($custom -and $Settings.Native) (-not $custom)
-    [void]$menu.Items.Add('-')
-    Add-MenuItem 'Atualizar lista' { Update-Detection; Update-Tray; Show-Tip "Padrão: $(Format-Res $Settings.Native). Personalizadas encontradas: $(@($Settings.Customs).Count)." } $null (-not (Test-Path $StateFile))
+    Add-MenuItem "Buscar atualizações (versão $AppVersion)" { Find-Update -Manual $true }
+    Add-MenuItem 'Recarregar resoluções' { Update-Detection; Update-Tray; Show-Osd 'Lista atualizada' "Oficial $($Settings.Native.W)x$($Settings.Native.H) · $(@($Settings.Customs).Count) estendida(s)" 3000 $false } $null (-not (Test-Path $StateFile))
     Add-MenuItem 'Abrir log' { if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } }
     Add-MenuItem 'Sair' { $tray.Visible = $false; [System.Windows.Forms.Application]::Exit() }
 }
+
+# ---------------- Atualização automática ----------------
+# Consulta a última Release do GitHub. Se houver versão nova, avisa e oferece no menu.
+# Instalar = baixar o Setup.exe da Release, conferir o SHA-256 e rodar em modo silencioso;
+# o instalador fecha esta instância e inicia a nova.
+$script:Update = $null
+$script:UpdateNotified = ''
+$UpdateCheckFile = Join-Path $AppDir 'last-update-check.txt'
+function Save-UpdateCheck { try { Set-Content $UpdateCheckFile (Get-Date).ToString('o') } catch {} }
+
+function Find-Update([bool]$Manual = $false) {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $rel = Invoke-RestMethod "https://api.github.com/repos/$UpdateRepo/releases/latest" -TimeoutSec 10 `
+            -Headers @{ 'User-Agent' = 'StretchToggle-updater'; 'Accept' = 'application/vnd.github+json' }
+        Save-UpdateCheck
+        $latest = [version]($rel.tag_name.TrimStart('v', 'V'))
+        $asset = @($rel.assets | Where-Object { $_.name -like 'StretchToggle-Setup-*.exe' })[0]
+        if ($latest -gt [version]$AppVersion -and $asset) {
+            $script:Update = @{ Version = "$latest"; Url = $asset.browser_download_url; Digest = $asset.digest; Name = $asset.name }
+            if ($Manual -or $script:UpdateNotified -ne "$latest") {
+                $script:UpdateNotified = "$latest"
+                Write-Log "Atualização disponível: $latest"
+                Show-Osd "Atualização disponível: versão $latest" 'Clique direito no ícone → Atualizar' 6000 $false
+            }
+        } else {
+            $script:Update = $null
+            if ($Manual) { Show-Osd 'Você já tem a versão mais recente' "Versão $AppVersion" 3000 $false }
+        }
+    } catch {
+        $status = try { [int]$_.Exception.Response.StatusCode } catch { 0 }
+        if ($status -eq 404) {   # repositório ainda sem nenhuma Release publicada
+            Save-UpdateCheck
+            $script:Update = $null
+            if ($Manual) { Show-Osd 'Você já tem a versão mais recente' "Versão $AppVersion" 3000 $false }
+            return
+        }
+        Write-Log "Falha ao procurar atualização: $($_.Exception.Message)"
+        if ($Manual) { Show-Osd 'Não deu para procurar atualização' 'Sem conexão com o GitHub?' 4000 $false $true }
+    }
+}
+
+function Install-Update {
+    $u = $script:Update
+    if (-not $u) { return }
+    Invoke-Guarded {
+        try {
+            Show-Osd "Baixando a versão $($u.Version)..." $u.Name 0 $false
+            $file = Join-Path $env:TEMP $u.Name
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            $wc = New-Object System.Net.WebClient
+            $wc.Headers['User-Agent'] = 'StretchToggle-updater'
+            $wc.DownloadFile($u.Url, $file)
+            if ($u.Digest -match '^sha256:([0-9a-fA-F]{64})$') {
+                $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+                if ($hash -ne $Matches[1].ToUpper()) { Remove-Item $file -Force; throw 'o arquivo baixado não confere (SHA-256)' }
+            }
+            Write-Log "Instalando atualização $($u.Version) de $file"
+            Show-Osd "Instalando a versão $($u.Version)..." 'O app reinicia sozinho' 0 $false
+            Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'
+            # O instalador encerra este processo e inicia a versão nova.
+        } catch {
+            Write-Log "ERRO na atualização: $($_.Exception.Message)"
+            Show-Osd 'Não deu para atualizar' $_.Exception.Message 6000 $false $true
+        }
+    }
+}
+
+# Verificação automática no máximo uma vez por dia (a data da última fica salva em disco,
+# então reiniciar o PC não faz verificar de novo). Fora isso, só pelo menu "Buscar atualizações".
+function Test-UpdateDue {
+    try { return ((Get-Date) - [DateTime]::Parse((Get-Content $UpdateCheckFile -Raw).Trim())).TotalHours -ge 24 }
+    catch { return $true }
+}
+$updateTimer = New-Object System.Windows.Forms.Timer
+$updateTimer.Interval = 30000   # primeira olhada 30 s depois de iniciar; depois de hora em hora
+$updateTimer.add_Tick({
+    $updateTimer.Interval = 3600 * 1000
+    if (-not $script:Busy -and (Test-UpdateDue)) {
+        Find-Update
+    }
+})
+$updateTimer.Start()
 
 $menu.add_Opening({ Build-Menu })
 $tray.add_MouseClick({ param($s, $e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Switch-Mode } })
@@ -356,6 +540,30 @@ Update-Detection
 Update-Tray
 $tray.Visible = $true
 Write-Log 'Iniciado.'
+
+# O Windows 11 esconde ícones novos na área oculta (^). Marca o nosso como "sempre visível".
+# O Explorer cria a entrada alguns segundos depois do ícone aparecer, por isso tenta algumas vezes.
+function Set-TrayPinned {
+    $pinned = $false
+    Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object {
+        $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+        if ($p.ExecutablePath -like '*\powershell.exe' -and $p.InitialTooltip -like 'StretchToggle*') {
+            if ($p.IsPromoted -ne 1) { Set-ItemProperty $_.PSPath -Name IsPromoted -Value 1 -Type DWord }
+            $pinned = $true
+        }
+    }
+    return $pinned
+}
+$script:pinTries = 0
+$pinTimer = New-Object System.Windows.Forms.Timer
+$pinTimer.Interval = 3000
+$pinTimer.add_Tick({
+    $script:pinTries++
+    $ok = $false
+    try { $ok = Set-TrayPinned } catch {}
+    if ($ok -or $script:pinTries -ge 10) { $pinTimer.Stop() }
+})
+$pinTimer.Start()
 [System.Windows.Forms.Application]::Run()
 $tray.Dispose()
 $mutex.ReleaseMutex()

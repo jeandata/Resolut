@@ -1,8 +1,7 @@
 *.log
 disabled-monitors.txt
 settings.json
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 Thumbs.db
 dist/
 last-update-check.txt

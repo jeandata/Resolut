@@ -4,3 +4,4 @@ settings.json
 .vscode/*
 !.vscode/extensions.json
 Thumbs.db
+dist/

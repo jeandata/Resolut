@@ -30,19 +30,27 @@ Não precisa configurar nada. A resolução principal escolhida fica salva em `%
 
 ## Instalar
 
-Clique com o botão direito em `src/Instalar.ps1` → **Executar com o PowerShell** e aceite o aviso de administrador.
+Rode `StretchToggle-Setup-<versão>.exe` e aceite o aviso de administrador.
 
-Ou, num terminal:
+O app é instalado em `%LOCALAPPDATA%\StretchToggle`, registrado na tarefa agendada `StretchToggle` (inicia com o Windows) e iniciado. Ele também aparece em **Configurações → Aplicativos → Aplicativos instalados** e ganha um atalho no Menu Iniciar, útil para abrir de novo depois de usar **Sair**.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\src\Instalar.ps1
-```
-
-O app é copiado para `%LOCALAPPDATA%\StretchToggle`, registrado na tarefa agendada `StretchToggle` e iniciado.
+Sem o instalador: clique com o botão direito em `src/Instalar.ps1` → **Executar com o PowerShell**.
 
 ## Desinstalar
 
-Rode `%LOCALAPPDATA%\StretchToggle\Desinstalar.ps1`. Ele reativa os monitores desativados, remove a tarefa agendada e apaga a pasta.
+**Configurações → Aplicativos → Aplicativos instalados → StretchToggle → Desinstalar.** Isso reativa os monitores desativados, remove a tarefa agendada e apaga a pasta.
+
+Se instalou pelo script, rode `%LOCALAPPDATA%\StretchToggle\Desinstalar.ps1`.
+
+## Gerar o instalador
+
+Precisa do [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer\build.ps1 -Version 1.0.0
+```
+
+O `.exe` sai em `dist\`. O ícone (`installer\StretchToggle.ico`) é gerado por `installer\make-icon.ps1`.
 
 ## Log
 

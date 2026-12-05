@@ -1,5 +1,9 @@
 ﻿# Remove o StretchToggle: reativa monitores desativados, volta a resolução, apaga a tarefa e a pasta.
-param([string]$AppData = $env:LOCALAPPDATA)
+param(
+    [string]$AppData = $env:LOCALAPPDATA,
+    [switch]$Silent,     # usado pelo desinstalador do Windows: sem pausa no final
+    [switch]$KeepFiles   # o desinstalador do Windows apaga a pasta sozinho
+)
 $ErrorActionPreference = 'Continue'
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -21,8 +25,10 @@ Get-PnpDevice -Class Monitor -PresentOnly -ErrorAction SilentlyContinue |
     ForEach-Object { Enable-PnpDevice -InstanceId $_.InstanceId -Confirm:$false }
 
 Unregister-ScheduledTask -TaskName 'StretchToggle' -Confirm:$false -ErrorAction SilentlyContinue
-$dir = Join-Path $AppData 'StretchToggle'
-Set-Location $env:TEMP
-Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+if (-not $KeepFiles) {
+    $dir = Join-Path $AppData 'StretchToggle'
+    Set-Location $env:TEMP
+    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+}
 Write-Host 'StretchToggle removido. Se a resolucao nao voltou sozinha, ajuste em Configuracoes > Tela.' -ForegroundColor Green
-Start-Sleep -Seconds 6
+if (-not $Silent) { Start-Sleep -Seconds 6 }

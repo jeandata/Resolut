@@ -1,4 +1,18 @@
-# StretchToggle
+<div align="center">
+
+<img src="assets/icon.png" width="96" alt="Resolut">
+
+# Resolut
+
+<a href="https://github.com/jeandata/Resolut/releases/latest"><img src="assets/download-windows.svg" alt="Download for Windows" height="60"></a>
+
+<br><br>
+
+[![release](https://img.shields.io/github/v/release/jeandata/Resolut?label=release&color=2b7bb9)](https://github.com/jeandata/Resolut/releases/latest)
+[![downloads](https://img.shields.io/github/downloads/jeandata/Resolut/total?label=downloads&color=4c1)](https://github.com/jeandata/Resolut/releases)
+[![platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-2b7bb9)](#requisitos)
+
+</div>
 
 App de bandeja para Windows que alterna, com um clique, entre as suas **resoluções personalizadas** (ex.: resolução esticada para Valorant) e a **resolução padrão** do PC.
 
@@ -26,21 +40,21 @@ App de bandeja para Windows que alterna, com um clique, entre as suas **resoluç
 
 ## Configuração
 
-Não precisa configurar nada. A resolução principal escolhida fica salva em `%LOCALAPPDATA%\StretchToggle\settings.json`.
+Não precisa configurar nada. A resolução principal escolhida fica salva em `C:\Program Files\Resolut\settings.json`.
 
 ## Instalar
 
-Rode `StretchToggle-Setup-<versão>.exe` e aceite o aviso de administrador.
+Rode `Resolut-Setup-<versão>.exe` e aceite o aviso de administrador.
 
-O app é instalado em `%LOCALAPPDATA%\StretchToggle`, registrado na tarefa agendada `StretchToggle` (inicia com o Windows) e iniciado. Ele também aparece em **Configurações → Aplicativos → Aplicativos instalados** e ganha um atalho no Menu Iniciar, útil para abrir de novo depois de usar **Sair**.
+O app é instalado em `C:\Program Files\Resolut`, registrado na tarefa agendada `Resolut` (inicia com o Windows) e iniciado. Ele também aparece em **Configurações → Aplicativos → Aplicativos instalados** e ganha um atalho no Menu Iniciar, útil para abrir de novo depois de usar **Sair**.
 
 Sem o instalador: clique com o botão direito em `src/Instalar.ps1` → **Executar com o PowerShell**.
 
 ## Desinstalar
 
-**Configurações → Aplicativos → Aplicativos instalados → StretchToggle → Desinstalar.** Isso reativa os monitores desativados, remove a tarefa agendada e apaga a pasta.
+**Configurações → Aplicativos → Aplicativos instalados → Resolut → Desinstalar.** Isso reativa os monitores desativados, remove a tarefa agendada e apaga a pasta.
 
-Se instalou pelo script, rode `%LOCALAPPDATA%\StretchToggle\Desinstalar.ps1`.
+Se instalou pelo script, rode `C:\Program Files\Resolut\Desinstalar.ps1`.
 
 ## Atualizações
 
@@ -50,7 +64,7 @@ Para buscar na hora: clique direito → **Buscar atualizações**.
 
 ## Publicar uma versão nova
 
-1. Aumente `$AppVersion` no topo de `src/StretchToggle.ps1` (ex.: `1.1.0` → `1.2.0`).
+1. Aumente `$AppVersion` no topo de `src/Resolut.ps1` (ex.: `1.1.0` → `1.2.0`).
 2. Gere o instalador (precisa do [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
 
    ```powershell
@@ -60,11 +74,11 @@ Para buscar na hora: clique direito → **Buscar atualizações**.
 3. Crie a Release com a tag igual à versão e anexe o `.exe` de `dist\`:
 
    ```powershell
-   gh release create v1.2.0 dist\StretchToggle-Setup-1.2.0.exe --title "StretchToggle 1.2.0" --notes "O que mudou"
+   gh release create v1.2.0 dist\Resolut-Setup-1.2.0.exe --title "Resolut 1.2.0" --notes "O que mudou"
    ```
 
-O `.exe` precisa se chamar `StretchToggle-Setup-<versão>.exe`, que é o nome que o `build.ps1` gera. O ícone (`installer\StretchToggle.ico`) é gerado por `installer\make-icon.ps1`.
+O `.exe` precisa se chamar `Resolut-Setup-<versão>.exe`, que é o nome que o `build.ps1` gera. O ícone (`installer\Resolut.ico`) é gerado por `installer\make-icon.ps1`.
 
 ## Log
 
-Menu da bandeja → **Abrir log** (`%LOCALAPPDATA%\StretchToggle\StretchToggle.log`).
+Menu da bandeja → **Abrir log** (`C:\Program Files\Resolut\Resolut.log`).

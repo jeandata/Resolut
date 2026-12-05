@@ -1,8 +1,8 @@
-; Instalador do StretchToggle (Inno Setup 6).
+; Instalador do Resolut (Inno Setup 6).
 ; Gerar:  powershell -ExecutionPolicy Bypass -File installer\build.ps1
-; Saída:  dist\StretchToggle-Setup-<versão>.exe
+; Saída:  dist\Resolut-Setup-<versão>.exe
 
-#define AppName    "StretchToggle"
+#define AppName    "Resolut"
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -17,17 +17,21 @@ AppPublisher=jeandata
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}/issues
 AppUpdatesURL={#AppURL}/releases
-; Mesma pasta usada pelos scripts: o app grava settings.json e o log ao lado dele.
-DefaultDirName={localappdata}\{#AppName}
+; Arquivos de Programas: só administrador altera. Importante porque a tarefa agendada roda
+; o app como administrador; numa pasta do usuário, qualquer programa poderia trocar o script.
+; O app guarda settings.json e o log nessa mesma pasta.
+DefaultDirName={autopf}\{#AppName}
+; O AppId é o mesmo da época em que o app se chamava StretchToggle: assim a entrada antiga
+; em "Aplicativos instalados" é substituída. Não reaproveita a pasta antiga (Instalar.ps1 a migra).
+UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-UsedUserAreasWarning=no
 ; Administrador: necessário para criar a tarefa que inicia o app elevado no login.
 PrivilegesRequired=admin
 OutputDir=..\dist
 OutputBaseFilename={#AppName}-Setup-{#AppVersion}
-SetupIconFile=StretchToggle.ico
-UninstallDisplayIcon={app}\StretchToggle.ico
+SetupIconFile=Resolut.ico
+UninstallDisplayIcon={app}\Resolut.ico
 UninstallDisplayName={#AppName}
 Compression=lzma2
 SolidCompression=yes
@@ -39,15 +43,19 @@ MinVersion=10.0
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Files]
-Source: "..\src\StretchToggle.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\src\Resolut.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src\Instalar.ps1";      DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src\Desinstalar.ps1";   DestDir: "{app}"; Flags: ignoreversion
-Source: "StretchToggle.ico";        DestDir: "{app}"; Flags: ignoreversion
+Source: "Resolut.ico";        DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Atalho do nome antigo.
+Type: files; Name: "{autoprograms}\StretchToggle.lnk"
 
 [Icons]
 ; Atalho no Menu Iniciar para abrir o app de novo depois de usar "Sair".
 Name: "{autoprograms}\{#AppName}"; Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn {#AppName}"; \
-    IconFilename: "{app}\StretchToggle.ico"; Comment: "Abre o StretchToggle na bandeja"; Flags: runminimized
+    IconFilename: "{app}\Resolut.ico"; Comment: "Abre o Resolut na bandeja"; Flags: runminimized
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; \

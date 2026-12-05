@@ -1,4 +1,4 @@
-﻿# StretchToggle - ícone na bandeja que alterna entre as suas resoluções personalizadas e a resolução padrão do PC.
+﻿# Resolut - ícone na bandeja que alterna entre as suas resoluções personalizadas e a resolução padrão do PC.
 #   Clique esquerdo: aplica a resolução personalizada principal (a última usada) ou, se já estiver nela,
 #                    volta para a padrão.
 #   Clique direito:  lista as resoluções personalizadas encontradas; escolher uma aplica e a torna principal.
@@ -12,7 +12,7 @@ $UpdateRepo   = 'jeandata/Resolut'    # Releases do GitHub onde saem as atualiza
 $AppDir       = Split-Path -Parent $MyInvocation.MyCommand.Path
 $StateFile    = Join-Path $AppDir 'disabled-monitors.txt'
 $SettingsFile = Join-Path $AppDir 'settings.json'
-$LogFile      = Join-Path $AppDir 'StretchToggle.log'
+$LogFile      = Join-Path $AppDir 'Resolut.log'
 
 # Modos que drivers costumam oferecer por conta própria (TV/underscan) e que não são personalizados.
 # Só usados quando não há driver NVIDIA para dizer quais são as personalizadas.
@@ -26,7 +26,7 @@ function Write-Log([string]$msg) {
 
 # Uma instância só.
 $created = $false
-$mutex = New-Object System.Threading.Mutex($true, 'Global\StretchToggleTray', [ref]$created)
+$mutex = New-Object System.Threading.Mutex($true, 'Global\ResolutTray', [ref]$created)
 if (-not $created) { exit }
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -202,6 +202,8 @@ function Disable-Monitors {
 
 function Enable-Monitors {
     $ids = @(if (Test-Path $StateFile) { Get-Content $StateFile | Where-Object { $_ } })
+    # Só reativa o que for monitor (o arquivo de estado é só uma lista de IDs).
+    $ids = @($ids | Where-Object { $_ -and (Get-PnpDevice -InstanceId $_ -ErrorAction SilentlyContinue).Class -eq 'Monitor' })
     $ids += @(Get-PnpDevice -Class Monitor -PresentOnly -ErrorAction SilentlyContinue |
               Where-Object { $_.ConfigManagerErrorCode -eq 22 } | ForEach-Object InstanceId)
     foreach ($id in ($ids | Select-Object -Unique)) {
@@ -383,7 +385,7 @@ function Update-Tray {
     $custom = Test-IsCustom
     $cur = [Display]::Current()
     $tray.Icon = New-TrayIcon $custom
-    $text = "StretchToggle: $($cur[0])x$($cur[1]) @ $($cur[2]) Hz" + $(if ($custom) { ' (estendida)' } else { ' (oficial)' })
+    $text = "Resolut: $($cur[0])x$($cur[1]) @ $($cur[2]) Hz" + $(if ($custom) { ' (estendida)' } else { ' (oficial)' })
     $tray.Text = $text.Substring(0, [Math]::Min(63, $text.Length))   # limite do Windows
 }
 
@@ -462,10 +464,10 @@ function Find-Update([bool]$Manual = $false) {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $rel = Invoke-RestMethod "https://api.github.com/repos/$UpdateRepo/releases/latest" -TimeoutSec 10 `
-            -Headers @{ 'User-Agent' = 'StretchToggle-updater'; 'Accept' = 'application/vnd.github+json' }
+            -Headers @{ 'User-Agent' = 'Resolut-updater'; 'Accept' = 'application/vnd.github+json' }
         Save-UpdateCheck
         $latest = [version]($rel.tag_name.TrimStart('v', 'V'))
-        $asset = @($rel.assets | Where-Object { $_.name -like 'StretchToggle-Setup-*.exe' })[0]
+        $asset = @($rel.assets | Where-Object { $_.name -like 'Resolut-Setup-*.exe' })[0]
         if ($latest -gt [version]$AppVersion -and $asset) {
             $script:Update = @{ Version = "$latest"; Url = $asset.browser_download_url; Digest = $asset.digest; Name = $asset.name }
             if ($Manual -or $script:UpdateNotified -ne "$latest") {
@@ -496,10 +498,15 @@ function Install-Update {
     Invoke-Guarded {
         try {
             Show-Osd "Baixando a versão $($u.Version)..." $u.Name 0 $false
-            $file = Join-Path $env:TEMP $u.Name
+            # Baixa para dentro da pasta do app (Arquivos de Programas), que só administrador altera:
+            # assim nada troca o instalador entre a conferência do SHA-256 e a execução.
+            $dir = Join-Path $AppDir 'updates'
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            Get-ChildItem $dir -Filter '*.exe' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            $file = Join-Path $dir ([IO.Path]::GetFileName($u.Name))
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
             $wc = New-Object System.Net.WebClient
-            $wc.Headers['User-Agent'] = 'StretchToggle-updater'
+            $wc.Headers['User-Agent'] = 'Resolut-updater'
             $wc.DownloadFile($u.Url, $file)
             if ($u.Digest -match '^sha256:([0-9a-fA-F]{64})$') {
                 $hash = (Get-FileHash $file -Algorithm SHA256).Hash
@@ -547,7 +554,7 @@ function Set-TrayPinned {
     $pinned = $false
     Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object {
         $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
-        if ($p.ExecutablePath -like '*\powershell.exe' -and $p.InitialTooltip -like 'StretchToggle*') {
+        if ($p.ExecutablePath -like '*\powershell.exe' -and $p.InitialTooltip -like 'Resolut*') {
             if ($p.IsPromoted -ne 1) { Set-ItemProperty $_.PSPath -Name IsPromoted -Value 1 -Type DWord }
             $pinned = $true
         }

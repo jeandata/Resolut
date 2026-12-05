@@ -1,6 +1,6 @@
-﻿# Gera installer\StretchToggle.ico (ícone do instalador e de "Aplicativos instalados"):
+﻿# Gera installer\Resolut.ico (ícone do instalador e de "Aplicativos instalados"):
 # monitor em linhas brancas com setas vermelhas, sobre um quadrado escuro arredondado.
-param([string]$Out = (Join-Path $PSScriptRoot 'StretchToggle.ico'))
+param([string]$Out = (Join-Path $PSScriptRoot 'Resolut.ico'))
 Add-Type -AssemblyName System.Drawing
 
 function New-IconPng([int]$size) {

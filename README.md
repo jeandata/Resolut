@@ -11,7 +11,7 @@
 <br><br>
 
 [![release](https://img.shields.io/github/v/release/jeandata/Resolut?label=release&color=2b7bb9)](https://github.com/jeandata/Resolut/releases/latest)
-[![downloads](https://img.shields.io/github/downloads/jeandata/Resolut/total?label=downloads&color=4c1)](https://github.com/jeandata/Resolut/releases)
+[![downloads](https://img.shields.io/github/downloads/jeandata/Resolut/total?label=downloads&color=4c1&cacheSeconds=3600)](https://github.com/jeandata/Resolut/releases)
 [![platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-2b7bb9)](#requisitos)
 
 </div>

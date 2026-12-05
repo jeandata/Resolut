@@ -83,7 +83,6 @@ Para aplicar uma mudança no app instalado sem gerar instalador: `Stop-Scheduled
 
 ## Pendências e ideias
 
-- Publicar a Release v1.1.0 (ainda não publicada; botão e badges do README dependem dela).
 - Badge de licença: o projeto ainda não tem licença; decisão do dono.
 - Badge/botão "Buy me a coffee": só se o dono fornecer o link.
 - `.exe` sem assinatura digital: o SmartScreen avisa na primeira execução.

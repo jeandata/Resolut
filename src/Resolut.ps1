@@ -7,7 +7,7 @@
 # Precisa rodar como administrador (desativar dispositivos exige isso).
 
 $ErrorActionPreference = 'Stop'
-$AppVersion   = '1.1.2'               # versão do app; o installer\build.ps1 lê daqui
+$AppVersion   = '1.1.3'               # versão do app; o installer\build.ps1 lê daqui
 $UpdateRepo   = 'jeandata/Resolut'    # Releases do GitHub onde saem as atualizações
 $AppDir       = Split-Path -Parent $MyInvocation.MyCommand.Path
 $StateFile    = Join-Path $AppDir 'disabled-monitors.txt'
@@ -394,7 +394,8 @@ $osdTimer.add_Tick({ $osdTimer.Stop(); $osd.Hide() })
 
 # Mostra a barra com a fração concluída (0 a 1) e, se informado, troca o texto principal.
 function Set-OsdProgress([double]$fraction, [string]$text = $null) {
-    $fraction = [Math]::Max(0, [Math]::Min(1, $fraction))
+    # 0.0/1.0 (e não 0/1): com inteiros o PowerShell usa Math.Min(int,int) e arredonda 0,6 para 1.
+    $fraction = [Math]::Max(0.0, [Math]::Min(1.0, $fraction))
     $osdTrack.Visible = $true
     $osdFill.Width = [int]($osdTrack.Width * $fraction)
     if ($text) { $osdText.Text = $text }

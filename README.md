@@ -4,6 +4,8 @@
 
 # Resolut
 
+Troque entre a resolução normal do seu monitor e a sua resolução esticada (ex.: 1280x882 no Valorant) **com um clique**, direto da bandeja do Windows.
+
 <a href="https://github.com/jeandata/Resolut/releases/latest/download/Resolut-Setup.exe"><img src="assets/download-windows.svg" alt="Download for Windows" height="60"></a>
 
 <sub><a href="https://github.com/jeandata/Resolut/releases">Todas as versões</a></sub>
@@ -16,45 +18,48 @@
 
 </div>
 
-App de bandeja para Windows que alterna, com um clique, entre as suas **resoluções personalizadas** (ex.: resolução esticada para Valorant) e a **resolução padrão** do PC.
+## Como usar
 
-- **Detecta sozinho** as resoluções personalizadas da máquina e a resolução padrão do monitor. Nada fica fixo no código.
-- **Clique esquerdo:** aplica a resolução personalizada **principal** (a última usada). Se já estiver numa personalizada, volta para a padrão.
-- **Clique direito:** mostra a resolução atual, a lista de personalizadas (a principal fica marcada) e a resolução padrão. Escolher outra personalizada aplica e a torna a principal.
-- Ao aplicar uma personalizada, desativa os monitores no Gerenciador de Dispositivos. Ao voltar ao padrão, reativa os mesmos monitores.
-- Inicia junto com o Windows (tarefa agendada com privilégio de administrador, sem aviso do UAC a cada login).
-- O ícone é um monitor em linhas (branco na barra escura, escuro na clara). Numa resolução personalizada, aparecem setas vermelhas dentro dele.
+O Resolut fica na bandeja, ao lado do relógio, como um ícone de monitor.
 
-## Como a detecção funciona
+- **Clique esquerdo:** troca para a sua **resolução estendida** principal. Clicando de novo, volta para a **resolução oficial** do monitor.
+- **Clique direito:** abre o menu para escolher outra resolução estendida como principal, buscar atualizações e mais.
 
-- **Resolução padrão:** a resolução preferida que o monitor informa (EDID), com a maior taxa de atualização que o Windows oferece nela.
-- **Resoluções personalizadas:** modos que o Windows oferece e que o monitor não declara no EDID.
-  - Com placa **NVIDIA**, só entram as que estão na lista de resoluções personalizadas do driver (registro `CustomDisplay`).
-  - Com outras placas, são descartados os modos comuns que os drivers adicionam sozinhos (TV, underscan etc.).
-- Com os monitores desativados o Windows não informa o EDID, então o app usa a última detecção salva em `settings.json`.
-- Criou ou apagou uma resolução? Clique direito → **Atualizar lista**.
+<p align="center">
+  <img src="assets/menu.png" alt="Menu do Resolut" height="190">
+</p>
+
+Enquanto troca, um aviso na tela mostra para qual resolução está indo. Ele não tira o foco do jogo.
+
+<p align="center">
+  <img src="assets/aviso.png" alt="Aviso de troca de resolução" width="380">
+</p>
+
+Na bandeja, o ícone é um monitor em linhas. Quando a resolução estendida está ativa, aparecem setas vermelhas dentro dele.
 
 ## Requisitos
 
-- Windows 10/11 com PowerShell 5.1 (já vem no Windows).
-- A resolução esticada precisa existir como resolução personalizada no driver de vídeo (ex.: **Painel de Controle da NVIDIA → Mudar resolução → Personalizar**). Para isso, os fatores de **DSR** precisam estar desligados.
-- Para a imagem realmente esticar: na NVIDIA, em **Ajustar o tamanho e a posição da área de trabalho**, use escala **Tela inteira**, executada na **GPU**, com **"Substituir o modo de escala definido por jogos e programas"** marcado.
+- Windows 10 ou 11, com uma **conta de administrador** (desativar monitores no Gerenciador de Dispositivos exige isso).
+- A resolução esticada precisa existir como **resolução personalizada** no driver de vídeo. O Resolut encontra sozinho as que você criou; ele não cria resoluções.
 
-## Configuração
+### Criar a resolução esticada (NVIDIA)
 
-Não precisa configurar nada. A resolução principal escolhida fica salva em `C:\Program Files\Resolut\settings.json`.
+1. Em **Painel de Controle da NVIDIA → Gerenciar configurações 3D**, deixe **Fatores de DSR** desligado (com DSR ligado, o painel não deixa criar resoluções).
+2. Em **Mudar resolução → Personalizar → Criar resolução personalizada**, crie a resolução (ex.: 1280x882) com a taxa de atualização do seu monitor.
+3. Em **Ajustar o tamanho e a posição da área de trabalho**, escolha **Tela inteira**, executada na **GPU**, e marque **"Substituir o modo de escala definido por jogos e programas"**. Sem isso, a imagem fica com barras pretas em vez de esticar.
+
+Depois de criar ou apagar uma resolução, use **clique direito → Recarregar resoluções**.
 
 ## Instalar
 
-Rode `Resolut-Setup-<versão>.exe` e aceite o aviso de administrador.
-
-O app é instalado em `C:\Program Files\Resolut`, registrado na tarefa agendada `Resolut` (inicia com o Windows) e iniciado. Ele também aparece em **Configurações → Aplicativos → Aplicativos instalados** e ganha um atalho no Menu Iniciar, útil para abrir de novo depois de usar **Sair**.
-
-Sem o instalador: clique com o botão direito em `src/Instalar.ps1` → **Executar com o PowerShell**.
+1. Baixe pelo botão **Download for Windows** acima.
+2. Rode o `Resolut-Setup.exe` e aceite o aviso de administrador.
+   - O instalador não tem assinatura digital, então o Windows SmartScreen pode avisar: **Mais informações → Executar assim mesmo**.
+3. Pronto: o ícone aparece na bandeja e o Resolut passa a iniciar junto com o Windows.
 
 ### Baixe só daqui
 
-O único lugar oficial do Resolut é este repositório ([Releases](https://github.com/jeandata/Resolut/releases)). Não instale cópias enviadas por outras pessoas ou outros sites.
+O único lugar oficial do Resolut é este repositório ([Releases](https://github.com/jeandata/Resolut/releases)). Não instale cópias enviadas por outras pessoas ou por outros sites.
 
 Para conferir que o arquivo é o original, compare o SHA-256 dele com o que aparece ao lado do arquivo na página da Release:
 
@@ -62,37 +67,59 @@ Para conferir que o arquivo é o original, compare o SHA-256 dele com o que apar
 Get-FileHash .\Resolut-Setup.exe -Algorithm SHA256
 ```
 
-O instalador não tem assinatura digital, então o Windows SmartScreen avisa na primeira execução: **Mais informações → Executar assim mesmo**.
+## Atualizações
+
+- Uma vez por dia, o Resolut verifica se saiu versão nova e avisa na tela.
+- **Clique direito → Buscar atualizações** procura na hora e, se houver versão nova, já baixa e instala, com barra de progresso. O app reinicia sozinho na versão nova.
+- Antes de instalar, o Resolut confere o SHA-256 do arquivo baixado. Se não conferir, ele não instala.
+
+<p align="center">
+  <img src="assets/atualizando.png" alt="Baixando atualização" width="380">
+</p>
 
 ## Desinstalar
 
-**Configurações → Aplicativos → Aplicativos instalados → Resolut → Desinstalar.** Isso reativa os monitores desativados, remove a tarefa agendada e apaga a pasta.
+**Configurações → Aplicativos → Aplicativos instalados → Resolut → Desinstalar.** Isso reativa os monitores, remove a inicialização com o Windows e apaga a pasta do app.
 
-Se instalou pelo script, rode `C:\Program Files\Resolut\Desinstalar.ps1`.
+## O que o Resolut faz no seu PC
 
-## Atualizações
+Para você saber exatamente o que está instalando:
 
-O app procura versão nova nas [Releases do GitHub](https://github.com/jeandata/Resolut/releases) uma vez por dia (30 segundos depois de iniciar, se a última busca tiver mais de 24 horas). Quando encontra, avisa na tela e mostra **⬆ Atualizar para a versão X** no topo do menu do clique direito. Um clique baixa o instalador, confere o SHA-256 informado pelo GitHub e instala em silêncio; o app reinicia sozinho na versão nova.
+- Fica instalado em `C:\Program Files\Resolut`, uma pasta que só administrador consegue alterar.
+- Inicia junto com o Windows por uma **tarefa agendada** que roda como administrador, para não pedir confirmação a cada login. É por isso que ele precisa ficar numa pasta protegida.
+- Ao aplicar a resolução estendida, **desativa só os monitores** no Gerenciador de Dispositivos; ao voltar, reativa os mesmos monitores.
+- A única conexão com a internet é com o GitHub, para procurar atualizações. O Resolut não coleta nem envia nenhum dado seu.
+- Guarda as configurações e o log em `C:\Program Files\Resolut` (clique direito → **Abrir log**).
+- O código é aberto: tudo o que ele faz está em [`src/Resolut.ps1`](src/Resolut.ps1).
 
-Para buscar na hora: clique direito → **Buscar atualizações**. Se houver versão nova, ela já é baixada (com barra de progresso) e instalada.
+## Como a detecção funciona
 
-## Publicar uma versão nova
+- **Resolução oficial:** a resolução preferida que o monitor informa (EDID), com a maior taxa de atualização disponível nela.
+- **Resoluções estendidas:** modos que o Windows oferece e que o monitor não declara no EDID.
+  - Com placa **NVIDIA**, só entram as que estão na lista de resoluções personalizadas do driver.
+  - Com outras placas, são descartados os modos comuns que os drivers adicionam sozinhos (TV, underscan etc.).
+- Com os monitores desativados o Windows não informa o EDID, então o Resolut usa a última detecção salva.
 
-1. Aumente `$AppVersion` no topo de `src/Resolut.ps1` (ex.: `1.1.0` → `1.2.0`).
+## Para desenvolvedores
+
+<details>
+<summary>Gerar o instalador e publicar uma versão</summary>
+
+1. Aumente `$AppVersion` no topo de `src/Resolut.ps1` (ex.: `1.1.2` → `1.2.0`).
 2. Gere o instalador (precisa do [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\installer\build.ps1
    ```
 
-3. Crie a Release com a tag igual à versão e anexe o `.exe` de `dist\`:
+3. Crie a Release com a tag igual à versão e anexe os dois arquivos de `dist\`:
 
    ```powershell
    gh release create v1.2.0 dist\Resolut-Setup-1.2.0.exe dist\Resolut-Setup.exe --title "Resolut 1.2.0" --notes "O que mudou"
    ```
 
-Anexe os dois arquivos que o `build.ps1` gera: `Resolut-Setup-<versão>.exe` é o que a atualização automática procura, e `Resolut-Setup.exe` (mesmo arquivo, nome fixo) é o que o botão **Download for Windows** baixa direto. O ícone (`installer\Resolut.ico`) é gerado por `installer\make-icon.ps1`.
+`Resolut-Setup-<versão>.exe` é o que a atualização automática procura, e `Resolut-Setup.exe` (mesmo arquivo, nome fixo) é o que o botão **Download for Windows** baixa. O ícone (`installer\Resolut.ico`) é gerado por `installer\make-icon.ps1`.
 
-## Log
+Sem o instalador: clique com o botão direito em `src/Instalar.ps1` → **Executar com o PowerShell**. Para remover, rode `C:\Program Files\Resolut\Desinstalar.ps1`.
 
-Menu da bandeja → **Abrir log** (`C:\Program Files\Resolut\Resolut.log`).
+</details>

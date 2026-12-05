@@ -74,7 +74,7 @@ Se instalou pelo script, rode `C:\Program Files\Resolut\Desinstalar.ps1`.
 
 O app procura versão nova nas [Releases do GitHub](https://github.com/jeandata/Resolut/releases) uma vez por dia (30 segundos depois de iniciar, se a última busca tiver mais de 24 horas). Quando encontra, avisa na tela e mostra **⬆ Atualizar para a versão X** no topo do menu do clique direito. Um clique baixa o instalador, confere o SHA-256 informado pelo GitHub e instala em silêncio; o app reinicia sozinho na versão nova.
 
-Para buscar na hora: clique direito → **Buscar atualizações**.
+Para buscar na hora: clique direito → **Buscar atualizações**. Se houver versão nova, ela já é baixada (com barra de progresso) e instalada.
 
 ## Publicar uma versão nova
 

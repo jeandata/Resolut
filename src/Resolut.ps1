@@ -7,7 +7,7 @@
 # Precisa rodar como administrador (desativar dispositivos exige isso).
 
 $ErrorActionPreference = 'Stop'
-$AppVersion   = '1.1.1'               # versão do app; o installer\build.ps1 lê daqui
+$AppVersion   = '1.1.2'               # versão do app; o installer\build.ps1 lê daqui
 $UpdateRepo   = 'jeandata/Resolut'    # Releases do GitHub onde saem as atualizações
 $AppDir       = Split-Path -Parent $MyInvocation.MyCommand.Path
 $StateFile    = Join-Path $AppDir 'disabled-monitors.txt'
@@ -378,11 +378,33 @@ $osdText.ForeColor = [System.Drawing.Color]::White
 $osdText.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 14)
 $osd.Controls.Add($osdText)
 
+# Barra de progresso fina embaixo do texto (usada no download da atualização).
+$osdTrack = New-Object System.Windows.Forms.Panel
+$osdTrack.SetBounds(70, 72, 290, 4)
+$osdTrack.BackColor = [System.Drawing.Color]::FromArgb(70, 70, 78)
+$osdTrack.Visible = $false
+$osdFill = New-Object System.Windows.Forms.Panel
+$osdFill.SetBounds(0, 0, 0, 4)
+$osdFill.BackColor = [System.Drawing.Color]::FromArgb(255, 70, 85)
+$osdTrack.Controls.Add($osdFill)
+$osd.Controls.Add($osdTrack)
+
 $osdTimer = New-Object System.Windows.Forms.Timer
 $osdTimer.add_Tick({ $osdTimer.Stop(); $osd.Hide() })
 
+# Mostra a barra com a fração concluída (0 a 1) e, se informado, troca o texto principal.
+function Set-OsdProgress([double]$fraction, [string]$text = $null) {
+    $fraction = [Math]::Max(0, [Math]::Min(1, $fraction))
+    $osdTrack.Visible = $true
+    $osdFill.Width = [int]($osdTrack.Width * $fraction)
+    if ($text) { $osdText.Text = $text }
+    $osd.Refresh()
+    [System.Windows.Forms.Application]::DoEvents()
+}
+
 function Show-Osd([string]$title, [string]$text, [int]$hideAfterMs = 0, [bool]$custom = $true, [bool]$isError = $false) {
     $osdTimer.Stop()
+    $osdTrack.Visible = $false
     $osdTitle.Text = $title
     $osdText.Text = $text
     $osdTitle.ForeColor = if ($isError) { [System.Drawing.Color]::FromArgb(255, 110, 120) } else { [System.Drawing.Color]::FromArgb(170, 170, 180) }
@@ -477,6 +499,7 @@ $UpdateCheckFile = Join-Path $AppDir 'last-update-check.txt'
 function Save-UpdateCheck { try { Set-Content $UpdateCheckFile (Get-Date).ToString('o') } catch {} }
 
 function Find-Update([bool]$Manual = $false) {
+    if ($Manual) { Show-Osd 'Buscando atualizações...' "Versão atual: $AppVersion" 0 $false }
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $rel = Invoke-RestMethod "https://api.github.com/repos/$UpdateRepo/releases/latest" -TimeoutSec 10 `
@@ -492,9 +515,13 @@ function Find-Update([bool]$Manual = $false) {
         }
         if ($latest -gt [version]$AppVersion -and $asset) {
             $script:Update = @{ Version = "$latest"; Url = $asset.browser_download_url; Digest = $asset.digest; Name = $asset.name }
-            if ($Manual -or $script:UpdateNotified -ne "$latest") {
+            Write-Log "Atualização disponível: $latest"
+            if ($Manual) {
+                # O usuário pediu para buscar: já atualiza.
                 $script:UpdateNotified = "$latest"
-                Write-Log "Atualização disponível: $latest"
+                Install-Update
+            } elseif ($script:UpdateNotified -ne "$latest") {
+                $script:UpdateNotified = "$latest"
                 Show-Osd "Atualização disponível: versão $latest" 'Clique direito no ícone → Atualizar' 6000 $false
             }
         } else {
@@ -514,12 +541,42 @@ function Find-Update([bool]$Manual = $false) {
     }
 }
 
+# Baixa em partes para mostrar o progresso no aviso da tela.
+function Save-Download([string]$url, [string]$file) {
+    $req = [System.Net.HttpWebRequest]::Create($url)
+    $req.UserAgent = 'Resolut-updater'
+    $req.Timeout = 30000
+    $req.ReadWriteTimeout = 30000
+    $resp = $req.GetResponse()
+    try {
+        $total = $resp.ContentLength
+        $in = $resp.GetResponseStream()
+        $out = [System.IO.File]::Create($file)
+        try {
+            $buf = New-Object byte[] 65536
+            $done = 0
+            $last = [DateTime]::MinValue
+            while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+                $out.Write($buf, 0, $n)
+                $done += $n
+                if (([DateTime]::Now - $last).TotalMilliseconds -ge 80) {
+                    $last = [DateTime]::Now
+                    $mb = '{0:N1} de {1:N1} MB' -f ($done / 1MB), ($total / 1MB)
+                    if ($total -gt 0) { Set-OsdProgress ($done / $total) $mb } else { Set-OsdProgress 0 $mb }
+                }
+            }
+            if ($total -gt 0 -and $done -ne $total) { throw 'download incompleto' }
+            Set-OsdProgress 1 ('{0:N1} MB baixados' -f ($done / 1MB))
+        } finally { $out.Close(); $in.Close() }
+    } finally { $resp.Close() }
+}
+
 function Install-Update {
     $u = $script:Update
     if (-not $u) { return }
     Invoke-Guarded {
         try {
-            Show-Osd "Baixando a versão $($u.Version)..." $u.Name 0 $false
+            Show-Osd "Baixando a versão $($u.Version)..." 'Conectando...' 0 $false
             # Baixa para dentro da pasta do app (Arquivos de Programas), que só administrador altera:
             # assim nada troca o instalador entre a conferência do SHA-256 e a execução.
             $dir = Join-Path $AppDir 'updates'
@@ -527,16 +584,15 @@ function Install-Update {
             Get-ChildItem $dir -Filter '*.exe' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
             $file = Join-Path $dir ([IO.Path]::GetFileName($u.Name))
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-            $wc = New-Object System.Net.WebClient
-            $wc.Headers['User-Agent'] = 'Resolut-updater'
-            $wc.DownloadFile($u.Url, $file)
+            Save-Download $u.Url $file
             # Sem SHA-256 válido, não instala (falha fechada).
             if (-not ($u.Digest -match '^sha256:([0-9a-fA-F]{64})$')) { Remove-Item $file -Force; throw 'a Release não informa o SHA-256' }
             $hash = (Get-FileHash $file -Algorithm SHA256).Hash
             if ($hash -ne $Matches[1].ToUpper()) { Remove-Item $file -Force; throw 'o arquivo baixado não confere (SHA-256)' }
             Write-Log "Instalando atualização $($u.Version) de $file"
-            Show-Osd "Instalando a versão $($u.Version)..." 'O app reinicia sozinho' 0 $false
-            Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'
+            Show-Osd "Instalando a versão $($u.Version)..." 'O app reinicia sozinho' 4000 $false
+            # /SILENT: sem perguntas, mas mostra a janela de progresso do instalador.
+            Start-Process $file -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'
             # O instalador encerra este processo e inicia a versão nova.
         } catch {
             Write-Log "ERRO na atualização: $($_.Exception.Message)"
@@ -564,11 +620,21 @@ $updateTimer.Start()
 $menu.add_Opening({ Build-Menu })
 $tray.add_MouseClick({ param($s, $e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Switch-Mode } })
 
+$hadSettings = Test-Path $SettingsFile   # já existia instalação antes desta execução?
 $Settings = Read-Settings
 Update-Detection
 Update-Tray
 $tray.Visible = $true
-Write-Log 'Iniciado.'
+Write-Log "Iniciado (versão $AppVersion)."
+
+# Avisa quando esta é a primeira execução de uma versão nova (depois de atualizar).
+$VersionFile = Join-Path $AppDir 'last-version.txt'
+$prevVersion = try { (Get-Content $VersionFile -Raw -ErrorAction Stop).Trim() } catch { '' }
+if ($prevVersion -ne $AppVersion) {
+    if ($prevVersion -or $hadSettings) { Show-Osd 'Resolut atualizado' "Versão $AppVersion" 4000 $false }
+    else { Show-Osd 'Resolut instalado' 'Clique no ícone para trocar a resolução' 5000 $false }
+}
+try { Set-Content $VersionFile $AppVersion } catch {}
 
 # O Windows 11 esconde ícones novos na área oculta (^). Marca o nosso como "sempre visível".
 # O Explorer cria a entrada alguns segundos depois do ícone aparecer, por isso tenta algumas vezes.

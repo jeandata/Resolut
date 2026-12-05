@@ -1,11 +1,22 @@
 # StretchToggle
 
-App de bandeja para Windows que alterna, com um clique, entre uma **resolução esticada** (para jogos como Valorant) e a **resolução normal** do monitor.
+App de bandeja para Windows que alterna, com um clique, entre as suas **resoluções personalizadas** (ex.: resolução esticada para Valorant) e a **resolução padrão** do PC.
 
-- **Modo esticado:** desativa os monitores no Gerenciador de Dispositivos e muda a tela para a resolução personalizada.
-- **Modo normal:** reativa os mesmos monitores e volta para a resolução nativa.
+- **Detecta sozinho** as resoluções personalizadas da máquina e a resolução padrão do monitor. Nada fica fixo no código.
+- **Clique esquerdo:** aplica a resolução personalizada **principal** (a última usada). Se já estiver numa personalizada, volta para a padrão.
+- **Clique direito:** mostra a resolução atual, a lista de personalizadas (a principal fica marcada) e a resolução padrão. Escolher outra personalizada aplica e a torna a principal.
+- Ao aplicar uma personalizada, desativa os monitores no Gerenciador de Dispositivos. Ao voltar ao padrão, reativa os mesmos monitores.
 - Inicia junto com o Windows (tarefa agendada com privilégio de administrador, sem aviso do UAC a cada login).
-- Duplo clique no ícone alterna os modos. O ícone fica vermelho com setas no modo esticado e cinza no normal.
+- O ícone é um monitor em linhas (branco na barra escura, escuro na clara). Numa resolução personalizada, aparecem setas vermelhas dentro dele.
+
+## Como a detecção funciona
+
+- **Resolução padrão:** a resolução preferida que o monitor informa (EDID), com a maior taxa de atualização que o Windows oferece nela.
+- **Resoluções personalizadas:** modos que o Windows oferece e que o monitor não declara no EDID.
+  - Com placa **NVIDIA**, só entram as que estão na lista de resoluções personalizadas do driver (registro `CustomDisplay`).
+  - Com outras placas, são descartados os modos comuns que os drivers adicionam sozinhos (TV, underscan etc.).
+- Com os monitores desativados o Windows não informa o EDID, então o app usa a última detecção salva em `settings.json`.
+- Criou ou apagou uma resolução? Clique direito → **Atualizar lista**.
 
 ## Requisitos
 
@@ -15,12 +26,7 @@ App de bandeja para Windows que alterna, com um clique, entre uma **resolução 
 
 ## Configuração
 
-No início de [`src/StretchToggle.ps1`](src/StretchToggle.ps1):
-
-```powershell
-$Stretched = @{ Width = 1280; Height = 882;  Hz = 360 }
-$Normal    = @{ Width = 1920; Height = 1080; Hz = 360 }
-```
+Não precisa configurar nada. A resolução principal escolhida fica salva em `%LOCALAPPDATA%\StretchToggle\settings.json`.
 
 ## Instalar
 

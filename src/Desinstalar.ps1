@@ -5,6 +5,9 @@ param(
     [switch]$KeepFiles   # o desinstalador do Windows apaga a pasta sozinho
 )
 $ErrorActionPreference = 'Continue'
+# Roda como administrador: só carrega módulos do PowerShell das pastas do sistema
+# (a pasta Documentos do usuário viria primeiro e poderia ter um módulo falso).
+$env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)

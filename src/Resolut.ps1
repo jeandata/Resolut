@@ -7,12 +7,27 @@
 # Precisa rodar como administrador (desativar dispositivos exige isso).
 
 $ErrorActionPreference = 'Stop'
-$AppVersion   = '1.1.0'               # versão do app; o installer\build.ps1 lê daqui
+$AppVersion   = '1.1.1'               # versão do app; o installer\build.ps1 lê daqui
 $UpdateRepo   = 'jeandata/Resolut'    # Releases do GitHub onde saem as atualizações
 $AppDir       = Split-Path -Parent $MyInvocation.MyCommand.Path
 $StateFile    = Join-Path $AppDir 'disabled-monitors.txt'
 $SettingsFile = Join-Path $AppDir 'settings.json'
 $LogFile      = Join-Path $AppDir 'Resolut.log'
+
+# ---------------- Proteção do ambiente ----------------
+# O app roda como administrador sem UAC (tarefa agendada). Nada que ele carrega pode vir de
+# pastas que o usuário (ou um programa malicioso sem privilégio) consegue alterar:
+# 1) Módulos do PowerShell: por padrão a pasta Documentos do usuário vem PRIMEIRO; um módulo
+#    falso "PnpDevice" ali rodaria como administrador. Só as pastas do sistema.
+$env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+# 2) Add-Type compila o C# numa pasta temporária e carrega a DLL de lá. Usa uma pasta
+#    dentro da instalação (só administrador altera) em vez do %TEMP% do usuário.
+$SafeTemp = Join-Path $AppDir 'tmp'
+try {
+    New-Item -ItemType Directory -Force $SafeTemp -ErrorAction Stop | Out-Null
+    Get-ChildItem $SafeTemp -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    $env:TEMP = $SafeTemp; $env:TMP = $SafeTemp
+} catch {}
 
 # Modos que drivers costumam oferecer por conta própria (TV/underscan) e que não são personalizados.
 # Só usados quando não há driver NVIDIA para dizer quais são as personalizadas.
@@ -447,7 +462,8 @@ function Build-Menu {
     [void]$menu.Items.Add('-')
     Add-MenuItem "Buscar atualizações (versão $AppVersion)" { Find-Update -Manual $true }
     Add-MenuItem 'Recarregar resoluções' { Update-Detection; Update-Tray; Show-Osd 'Lista atualizada' "Oficial $($Settings.Native.W)x$($Settings.Native.H) · $(@($Settings.Customs).Count) estendida(s)" 3000 $false } $null (-not (Test-Path $StateFile))
-    Add-MenuItem 'Abrir log' { if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } }
+    # Abre pelo Explorer (sem privilégio): um Bloco de Notas aberto daqui seria administrador.
+    Add-MenuItem 'Abrir log' { if (Test-Path $LogFile) { Start-Process "$env:SystemRoot\explorer.exe" "`"$LogFile`"" } }
     Add-MenuItem 'Sair' { $tray.Visible = $false; [System.Windows.Forms.Application]::Exit() }
 }
 
@@ -467,7 +483,13 @@ function Find-Update([bool]$Manual = $false) {
             -Headers @{ 'User-Agent' = 'Resolut-updater'; 'Accept' = 'application/vnd.github+json' }
         Save-UpdateCheck
         $latest = [version]($rel.tag_name.TrimStart('v', 'V'))
-        $asset = @($rel.assets | Where-Object { $_.name -like 'Resolut-Setup-*.exe' })[0]
+        $asset = @($rel.assets | Where-Object { $_.name -match '^Resolut-Setup-\d+(\.\d+){1,3}\.exe$' })[0]
+        # Só aceita download do próprio repositório e com SHA-256 informado pelo GitHub.
+        if ($asset -and (-not ($asset.browser_download_url -like "https://github.com/$UpdateRepo/releases/download/*") -or
+                         -not ($asset.digest -match '^sha256:[0-9a-fA-F]{64}$'))) {
+            Write-Log "Atualização ignorada: asset sem SHA-256 ou fora do repositório ($($asset.browser_download_url))."
+            $asset = $null
+        }
         if ($latest -gt [version]$AppVersion -and $asset) {
             $script:Update = @{ Version = "$latest"; Url = $asset.browser_download_url; Digest = $asset.digest; Name = $asset.name }
             if ($Manual -or $script:UpdateNotified -ne "$latest") {
@@ -508,10 +530,10 @@ function Install-Update {
             $wc = New-Object System.Net.WebClient
             $wc.Headers['User-Agent'] = 'Resolut-updater'
             $wc.DownloadFile($u.Url, $file)
-            if ($u.Digest -match '^sha256:([0-9a-fA-F]{64})$') {
-                $hash = (Get-FileHash $file -Algorithm SHA256).Hash
-                if ($hash -ne $Matches[1].ToUpper()) { Remove-Item $file -Force; throw 'o arquivo baixado não confere (SHA-256)' }
-            }
+            # Sem SHA-256 válido, não instala (falha fechada).
+            if (-not ($u.Digest -match '^sha256:([0-9a-fA-F]{64})$')) { Remove-Item $file -Force; throw 'a Release não informa o SHA-256' }
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+            if ($hash -ne $Matches[1].ToUpper()) { Remove-Item $file -Force; throw 'o arquivo baixado não confere (SHA-256)' }
             Write-Log "Instalando atualização $($u.Version) de $file"
             Show-Osd "Instalando a versão $($u.Version)..." 'O app reinicia sozinho' 0 $false
             Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'

@@ -52,6 +52,18 @@ O app é instalado em `C:\Program Files\Resolut`, registrado na tarefa agendada 
 
 Sem o instalador: clique com o botão direito em `src/Instalar.ps1` → **Executar com o PowerShell**.
 
+### Baixe só daqui
+
+O único lugar oficial do Resolut é este repositório ([Releases](https://github.com/jeandata/Resolut/releases)). Não instale cópias enviadas por outras pessoas ou outros sites.
+
+Para conferir que o arquivo é o original, compare o SHA-256 dele com o que aparece ao lado do arquivo na página da Release:
+
+```powershell
+Get-FileHash .\Resolut-Setup.exe -Algorithm SHA256
+```
+
+O instalador não tem assinatura digital, então o Windows SmartScreen avisa na primeira execução: **Mais informações → Executar assim mesmo**.
+
 ## Desinstalar
 
 **Configurações → Aplicativos → Aplicativos instalados → Resolut → Desinstalar.** Isso reativa os monitores desativados, remove a tarefa agendada e apaga a pasta.

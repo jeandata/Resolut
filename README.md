@@ -4,7 +4,9 @@
 
 # Resolut
 
-<a href="https://github.com/jeandata/Resolut/releases/latest"><img src="assets/download-windows.svg" alt="Download for Windows" height="60"></a>
+<a href="https://github.com/jeandata/Resolut/releases/latest/download/Resolut-Setup.exe"><img src="assets/download-windows.svg" alt="Download for Windows" height="60"></a>
+
+<sub><a href="https://github.com/jeandata/Resolut/releases">Todas as versões</a></sub>
 
 <br><br>
 
@@ -74,10 +76,10 @@ Para buscar na hora: clique direito → **Buscar atualizações**.
 3. Crie a Release com a tag igual à versão e anexe o `.exe` de `dist\`:
 
    ```powershell
-   gh release create v1.2.0 dist\Resolut-Setup-1.2.0.exe --title "Resolut 1.2.0" --notes "O que mudou"
+   gh release create v1.2.0 dist\Resolut-Setup-1.2.0.exe dist\Resolut-Setup.exe --title "Resolut 1.2.0" --notes "O que mudou"
    ```
 
-O `.exe` precisa se chamar `Resolut-Setup-<versão>.exe`, que é o nome que o `build.ps1` gera. O ícone (`installer\Resolut.ico`) é gerado por `installer\make-icon.ps1`.
+Anexe os dois arquivos que o `build.ps1` gera: `Resolut-Setup-<versão>.exe` é o que a atualização automática procura, e `Resolut-Setup.exe` (mesmo arquivo, nome fixo) é o que o botão **Download for Windows** baixa direto. O ícone (`installer\Resolut.ico`) é gerado por `installer\make-icon.ps1`.
 
 ## Log
 

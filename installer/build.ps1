@@ -19,3 +19,9 @@ if (-not $iscc) { throw 'Inno Setup 6 não encontrado. Instale com: winget insta
 
 & $iscc "/DAppVersion=$Version" (Join-Path $PSScriptRoot 'Resolut.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC falhou (código $LASTEXITCODE)" }
+
+# Cópia com nome fixo: o botão "Download for Windows" do README aponta para
+# releases/latest/download/Resolut-Setup.exe, que precisa existir em toda Release.
+$dist = Join-Path $PSScriptRoot '..\dist'
+Copy-Item (Join-Path $dist "Resolut-Setup-$Version.exe") (Join-Path $dist 'Resolut-Setup.exe') -Force
+Write-Host "Gerados: dist\Resolut-Setup-$Version.exe e dist\Resolut-Setup.exe"
